@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>محاكي الأعطال</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Consolas&display=swap');
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;font-family:'Cairo',sans-serif;}
+
+  /* ═══ SCREEN 1: OS SELECTOR ═══ */
+  #selector{
+    position:fixed;inset:0;
+    background:radial-gradient(ellipse at top,#1a1f2e,#0a0c14);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:30px;color:#fff;padding:20px;
+  }
+  .selector-title{font-size:1.6rem;font-weight:900;text-align:center;}
+  .selector-sub{color:#8892a8;font-size:0.9rem;text-align:center;max-width:380px;}
+
+  .os-grid{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+  .os-card{
+    width:130px;padding:22px 12px;border-radius:16px;
+    background:rgba(255,255,255,0.04);border:2px solid rgba(255,255,255,0.08);
+    cursor:pointer;text-align:center;transition:all 0.25s;
+  }
+  .os-card:hover{border-color:#3b82f6;background:rgba(59,130,246,0.08);transform:translateY(-4px);}
+  .os-card.active{border-color:#3b82f6;background:rgba(59,130,246,0.12);box-shadow:0 0 20px rgba(59,130,246,0.3);}
+  .os-icon{font-size:2.4rem;margin-bottom:8px;}
+  .os-name{font-size:0.9rem;font-weight:700;}
+
+  .bg-grid{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:400px;}
+  .bg-swatch{
+    width:54px;height:54px;border-radius:10px;cursor:pointer;
+    border:2px solid transparent;transition:all 0.2s;
+  }
+  .bg-swatch:hover{transform:scale(1.08);}
+  .bg-swatch.active{border-color:#fff;box-shadow:0 0 0 2px #3b82f6;}
+
+  .btn-start{
+    margin-top:10px;padding:14px 60px;border-radius:30px;border:none;
+    background:#ef4444;color:#fff;font-size:1.1rem;font-weight:700;
+    font-family:'Cairo',sans-serif;cursor:pointer;
+    box-shadow:0 4px 20px rgba(239,68,68,0.4);
+    transition:transform 0.15s, box-shadow 0.2s;
+  }
+  .btn-start:hover{box-shadow:0 6px 28px rgba(239,68,68,0.6);}
+  .btn-start:active{transform:scale(0.97);}
+  .btn-start:disabled{background:#444;box-shadow:none;cursor:not-allowed;opacity:0.5;}
+
+  .section-label{font-size:0.78rem;color:#8892a8;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:-12px;}
+
+  /* ═══ SCREEN 2: FAKE ERROR ═══ */
+  #error-screen{
+    position:fixed;inset:0;display:none;z-index:999;
+    font-family:'Consolas','Courier New',monospace;
+  }
+
+  /* ── Windows BSOD ── */
+  .win-bsod{
+    background:#0078d7;color:#fff;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:60px 40px;text-align:right;
+  }
+  .win-bsod .face{font-size:5rem;margin-bottom:20px;align-self:flex-start;}
+  .win-bsod h1{font-size:1.8rem;font-weight:400;margin-bottom:20px;align-self:flex-start;}
+  .win-bsod p{font-size:1.05rem;line-height:1.8;max-width:600px;align-self:flex-start;margin-bottom:10px;}
+  .win-bsod .progress{font-size:1.1rem;margin-top:30px;align-self:flex-start;}
+  .win-bsod .stopcode{margin-top:40px;font-size:0.85rem;color:#cbe3fb;align-self:flex-start;}
+
+  /* ── macOS Kernel Panic ── */
+  .mac-panic{
+    background:rgba(0,0,0,0.88);color:#fff;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:24px;text-align:center;
+  }
+  .mac-panic .icon{font-size:3rem;}
+  .mac-panic p{font-size:1.05rem;color:#ddd;}
+  .mac-panic .lang-line{font-size:0.85rem;color:#999;}
+  .mac-panic .restart-bar{
+    margin-top:10px;width:240px;height:4px;background:#333;border-radius:2px;overflow:hidden;
+  }
+  .mac-panic .restart-fill{height:100%;width:0%;background:#fff;transition:width 6s linear;}
+
+  /* ── Linux Kernel Panic ── */
+  .linux-panic{
+    background:#000;color:#0f0;height:100%;
+    padding:24px;font-size:0.85rem;line-height:1.7;
+    overflow:hidden;direction:ltr;text-align:left;
+  }
+  .linux-panic .cursor-blink{
+    display:inline-block;width:8px;height:14px;background:#0f0;
+    animation:blink 1s steps(2) infinite;margin-right:4px;vertical-align:middle;
+  }
+  @keyframes blink{0%,50%{opacity:1;}51%,100%{opacity:0;}}
+
+  /* exit hint */
+  .exit-hint{
+    position:fixed;bottom:14px;left:0;right:0;text-align:center;
+    font-family:'Cairo',sans-serif;font-size:0.7rem;color:rgba(255,255,255,0.35);
+    z-index:1000;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ SELECTOR SCREEN ═══ -->
+<section id="selector">
+  <div>
+    <div class="selector-title">🖥️ محاكي الأعطال</div>
+    <div class="selector-sub">اختر نظام التشغيل والخلفية، ثم اضغط ابدأ لمحاكاة عطل مزيف لإخافة صاحبك 😈</div>
+  </div>
+
+  <div>
+    <div class="section-label">نظام التشغيل</div><br/>
+    <div class="os-grid" id="os-grid">
+      <div class="os-card active" data-os="windows">
+        <div class="os-icon">🪟</div>
+        <div class="os-name">Windows</div>
+      </div>
+      <div class="os-card" data-os="macos">
+        <div class="os-icon">🍎</div>
+        <div class="os-name">macOS</div>
+      </div>
+      <div class="os-card" data-os="linux">
+        <div class="os-icon">🐧</div>
+        <div class="os-name">Linux</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">الخلفية</div><br/>
+    <div class="bg-grid" id="bg-grid">
+      <div class="bg-swatch active" data-bg="#0078d7" style="background:#0078d7"></div>
+      <div class="bg-swatch" data-bg="#1a1a1a" style="background:#1a1a1a"></div>
+      <div class="bg-swatch" data-bg="#2d2d2d" style="background:#2d2d2d"></div>
+      <div class="bg-swatch" data-bg="#000000" style="background:#000000"></div>
+      <div class="bg-swatch" data-bg="#7c1d1d" style="background:#7c1d1d"></div>
+      <div class="bg-swatch" data-bg="#1d3a5f" style="background:#1d3a5f"></div>
+    </div>
+  </div>
+
+  <div style="width:100%;max-width:380px;">
+    <div class="section-label">رسالة الخطأ (اختياري)</div><br/>
+    <textarea id="custom-msg" placeholder="اكتب رسالة مخصصة هنا... مثلاً: تم اكتشاف فيروس خطير في ملفاتك!" rows="3" style="
+      width:100%;padding:12px;border-radius:10px;
+      background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);
+      color:#fff;font-family:'Cairo',sans-serif;font-size:0.88rem;
+      resize:none;outline:none;
+    "></textarea>
+  </div>
+
+  <button class="btn-start" id="btn-start">⚠️ ابدأ المحاكاة</button>
+</section>
+
+<!-- ═══ ERROR SCREEN CONTAINER ═══ -->
+<section id="error-screen"></section>
+<div class="exit-hint" id="exit-hint" style="display:none">اضغط ESC أو دبل-تابة في أي مكان للخروج</div>
+
+<script>
+var selectedOS = 'windows';
+var selectedBg = '#0078d7';
+var customMsg = '';
+
+// ── OS selection ──
+document.querySelectorAll('.os-card').forEach(function(card){
+  card.addEventListener('click', function(){
+    document.querySelectorAll('.os-card').forEach(function(c){c.classList.remove('active');});
+    card.classList.add('active');
+    selectedOS = card.dataset.os;
+  });
+});
+
+// ── BG selection ──
+document.querySelectorAll('.bg-swatch').forEach(function(sw){
+  sw.addEventListener('click', function(){
+    document.querySelectorAll('.bg-swatch').forEach(function(s){s.classList.remove('active');});
+    sw.classList.add('active');
+    selectedBg = sw.dataset.bg;
+  });
+});
+
+// ── Start ──
+document.getElementById('btn-start').addEventListener('click', function(){
+  customMsg = document.getElementById('custom-msg').value.trim();
+  document.getElementById('selector').style.display = 'none';
+  var screen = document.getElementById('error-screen');
+  screen.style.display = 'block';
+  document.getElementById('exit-hint').style.display = 'block';
+
+  if (selectedOS === 'windows') renderWindows(screen, selectedBg);
+  else if (selectedOS === 'macos') renderMac(screen);
+  else renderLinux(screen);
+
+  // fullscreen attempt
+  var el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+});
+
+// ── Windows BSOD ──
+function renderWindows(container, bg){
+  var mainMsg = customMsg || 'واجه جهاز الكمبيوتر مشكلة وسيتم إعادة تشغيله.';
+  container.innerHTML = `
+    <div class="win-bsod" style="background:${bg}">
+      <div class="face">:(</div>
+      <h1>${mainMsg}</h1>
+      <p>نقوم بجمع بعض معلومات الخطأ، وبعد ذلك ستتم إعادة تشغيل الجهاز.</p>
+      <div class="progress" id="win-progress">0% مكتمل</div>
+      <div class="stopcode">إذا اتصلت بدعم الفنّي، أعطِه هذه المعلومات:<br/>رمز التوقف: CRITICAL_PROCESS_DIED</div>
+    </div>
+  `;
+  var pct = 0;
+  var iv = setInterval(function(){
+    pct += Math.floor(Math.random()*4)+1;
+    if(pct>=100){pct=100; clearInterval(iv);}
+    document.getElementById('win-progress').textContent = pct + '% مكتمل';
+  }, 300);
+}
+
+// ── macOS Kernel Panic ──
+function renderMac(container){
+  var mainMsg = customMsg || 'يجب إعادة تشغيل جهاز الكمبيوتر.<br/>اضغط مطولاً على زر الطاقة لعدة ثوان أو أعد التشغيل.';
+  container.innerHTML = `
+    <div class="mac-panic">
+      <div class="icon">⚠️</div>
+      <p>${mainMsg}</p>
+      <p class="lang-line">You need to restart your computer. Hold down the Power button for several seconds or press the Restart button.</p>
+      <div class="restart-bar"><div class="restart-fill" id="mac-fill"></div></div>
+    </div>
+  `;
+  setTimeout(function(){
+    document.getElementById('mac-fill').style.width = '100%';
+  }, 100);
+}
+
+// ── Linux Kernel Panic ── 
+function renderLinux(container){
+  container.innerHTML = `<div class="linux-panic" id="linux-log"></div>`;
+  var lines = [
+    '[    0.000000] Linux version 6.8.0-generic (root@build) #1 SMP PREEMPT_DYNAMIC',
+    '[    0.142031] Kernel command line: BOOT_IMAGE=/vmlinuz-generic root=UUID=8f3a',
+    '[    1.882013] systemd[1]: Failed to mount /sys/fs/cgroup',
+    '[    2.014552] EXT4-fs error (device sda1): ext4_find_entry: checksum invalid',
+    '[    2.331904] Buffer I/O error on device sda1, logical block 884292',
+    '[    2.501133] kernel BUG at fs/ext4/inode.c:2841!',
+    '[    2.501288] invalid opcode: 0000 [#1] SMP PTI',
+    '[    2.501402] CPU: 3 PID: 1402 Comm: systemd-journald Tainted: G    B   D',
+    '[    2.501577] RIP: 0010:ext4_mark_iloc_dirty+0x2b1/0x6c0',
+    '[    2.502011] Call Trace:',
+    '[    2.502090]  ? ext4_reserve_inode_write+0x6c/0xa0',
+    '[    2.502203]  ext4_dirty_inode+0x47/0x70',
+    '[    2.502301]  __mark_inode_dirty+0x16d/0x3e0',
+    '[    2.502450] Kernel panic - not syncing: ' + (customMsg || 'Fatal exception'),
+    '[    2.502611] Kernel Offset: 0x1a00000 from 0xffffffff81000000',
+    '[    2.502789] ---[ end Kernel panic - not syncing: Fatal exception ]---',
+  ];
+  var i = 0;
+  var log = document.getElementById('linux-log');
+  var iv = setInterval(function(){
+    if(i < lines.length){
+      var div = document.createElement('div');
+      div.textContent = lines[i];
+      if(lines[i].indexOf('panic') > -1 || lines[i].indexOf('BUG') > -1 || lines[i].indexOf('error') > -1){
+        div.style.color = '#ff5555';
+      }
+      log.appendChild(div);
+      i++;
+    } else {
+      clearInterval(iv);
+      var cursor = document.createElement('span');
+      cursor.className = 'cursor-blink';
+      log.appendChild(cursor);
+    }
+  }, 180);
+}
+
+// ── Exit on ESC or double-tap ──
+var tapCount = 0, tapTimer = null;
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') exitSimulation();
+});
+document.addEventListener('click', function(){
+  tapCount++;
+  if(tapCount === 1){
+    tapTimer = setTimeout(function(){ tapCount = 0; }, 500);
+  } else if(tapCount >= 2){
+    clearTimeout(tapTimer);
+    tapCount = 0;
+    exitSimulation();
+  }
+});
+
+function exitSimulation(){
+  document.getElementById('error-screen').style.display = 'none';
+  document.getElementById('error-screen').innerHTML = '';
+  document.getElementById('exit-hint').style.display = 'none';
+  document.getElementById('selector').style.display = 'flex';
+  if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
+}
+</script>
+</body>
+</html>
